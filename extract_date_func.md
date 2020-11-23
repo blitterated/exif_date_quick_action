@@ -6,26 +6,38 @@
 processImages() {
     while read -r filename; do
         extractExifCreationDate
-        setTimeStampToExifCreationDate
+        reformatCreationDate
+#         setTimeStampToExifCreationDate
     done
     
-    showDialog "Done" "Files now using EXIF date"
+#     showDialog "Done" "Files now using EXIF date"
 }
 
 extractExifCreationDate() {
-    local -r exifCreateDateRaw=$(mdls "$filename" | awk '/^kMDItemContentCreationDate / { print $3 " " $4 }')
-    local -r lastColonToDot="${exifCreateDateRaw%:*}.${exifCreateDateRaw##*:}"
+    exifCreateDateUTC=$(mdls -raw -name kMDItemContentCreationDate "$filename")
+
+    showDialog "$filename" "\\\"$exifCreateDateUTC\\\""
+}
+
+reformatCreationDate() {
+    # '%'  Deletes shortest match of $substring from back of $string.
+    local -r noTimeStamp="${exifCreateDateUTC% +*}"
+
+    # '%'  Deletes shortest match of $substring from back of $string.
+    # '##' Deletes longest match of $substring from front of $string.
+    local -r lastColonToDot="${noTimeStamp%:*}.${noTimeStamp##*:}"
+
     local -r noColons=${lastColonToDot//:}
     local -r noHyphens=${noColons//-}
     local -r noSpaces=${noHyphens// }
-    exifCreateDate=$noSpaces
+    touchFormattedCreateDate=$noSpaces
 
-    #showDialog $filename $exifCreateDate
+    showDialog "$filename" "\\\"$touchFormattedCreateDate\\\""
 }
 
-setTimeStampToExifCreationDate() {
-    touch -ct $exifCreateDate "$filename"
-}
+# setTimeStampToExifCreationDate() {
+#     touch -ct $touchFormattedCreateDate "$filename"
+# }
 
 showDialog() {
     osascript <<-EndOfScript
@@ -35,8 +47,16 @@ EndOfScript
 
 processImages
 
-exit 0
-```
+exit 0```
+
+## Add to Automator
+1. Open Automator
+2. New Document
+3. Quick Action
+4. Search and select "Run Shell Script"
+5. Drag "Run Shell Script" action to right side of window
+6. Add code above into action
+7. Save QuickAction
 
 ## Major touchpoints
 
@@ -64,15 +84,15 @@ A while back I created an Automator Quick Action to convert HEIC to JPG. It seem
 It’s really nice to have, but it sucked in three major ways:
 
 1. Bash
-2. Shell commands on OS X are different than Linux. Gnu’s touch has a -d that eliminates lines 11-15 above.
+2. Shell commands on OS X are different than Linux. Gnu’s `touch` has a `-d` that eliminates lines 11-15 above.
 3. The Automator has a tiny little dialog box that you paste the script into. Remember script steps in DTS packages?
 
 
 
 ## Samples of actual runs and testing
 
-/Users/peteyoung/article_images/motherboards/IMG_2021.jpg
-202008222053.07
+`/Users/peteyoung/article_images/motherboards/IMG_2021.jpg
+202008222053.07`
 
 ```sh
 touch -ct "202008222053.07" "/Users/peteyoung/article_images/motherboards/IMG_2021.jpg"
@@ -165,4 +185,26 @@ kMDItemUsedDates                   = (
 kMDItemWhiteBalance                = 0
 ```
 
+`mdls -raw` vs `mdls | awk`
 
+```
+mdls -raw ~/article_images/cpu-collection/IMG_3269.jpg
+
+mdls -raw -name kMDItemContentCreationDate ~/article_images/cpu-collection/IMG_3269.jpg
+2020-11-18 15:52:50 +0000
+
+mdls ~/article_images/cpu-collection/IMG_3269.jpg | awk '/^kMDItemContentCreationDate / { print $3 " " $4 }'
+2020-11-18 15:52:50
+
+mdls -raw -name kMDItemContentCreationDate ~/article_images/cpu-collection/IMG_3269.jpg
+2020-11-18 15:52:50 +0000
+
+date -f'%F %T %z' -j "$(mdls -raw -name kMDItemContentCreationDate ~/article_images/cpu-collection/IMG_3269.jpg)"
+Wed Nov 18 09:52:50 CST 2020
+```
+
+## Resources
+* [mdls on OSX Not reporting UTC Time zone adjustment](https://stackoverflow.com/a/26707265)
+* [macOS Quick Action to rename photos and videos by timestamp](https://paulgalow.com/macos-quick-action-rename-photos-videos-timestamp)
+* [Advanced Bash-Scripting Guide: Manipulating Strings](https://tldp.org/LDP/abs/html/string-manipulation.html)
+* [Just use jhead instead](https://www.sentex.ca/~mwandel/jhead/usage.html)
