@@ -6,38 +6,22 @@
 processImages() {
     while read -r filename; do
         extractExifCreationDate
-        reformatCreationDate
-#         setTimeStampToExifCreationDate
+        setTimeStampToExifCreationDate
     done
-    
-#     showDialog "Done" "Files now using EXIF date"
+
+     showDialog "Done" "Files now using EXIF date"
 }
 
 extractExifCreationDate() {
-    exifCreateDateUTC=$(mdls -raw -name kMDItemContentCreationDate "$filename")
+    local -r exifCreateDateUTC=$(mdls -raw -name kMDItemContentCreationDate "$filename")
+    exifCreateDateLocalTZ=$(date -f'%F %T %z' -j "+%Y%m%d%H%M.%S" "$exifCreateDateUTC")
 
-    showDialog "$filename" "\\\"$exifCreateDateUTC\\\""
+    #showDialog "$filename" "\\\"$exifCreateDateLocalTZ\\\""
 }
 
-reformatCreationDate() {
-    # '%'  Deletes shortest match of $substring from back of $string.
-    local -r noTimeStamp="${exifCreateDateUTC% +*}"
-
-    # '%'  Deletes shortest match of $substring from back of $string.
-    # '##' Deletes longest match of $substring from front of $string.
-    local -r lastColonToDot="${noTimeStamp%:*}.${noTimeStamp##*:}"
-
-    local -r noColons=${lastColonToDot//:}
-    local -r noHyphens=${noColons//-}
-    local -r noSpaces=${noHyphens// }
-    touchFormattedCreateDate=$noSpaces
-
-    showDialog "$filename" "\\\"$touchFormattedCreateDate\\\""
+setTimeStampToExifCreationDate() {
+    touch -ct $exifCreateDateLocalTZ "$filename"
 }
-
-# setTimeStampToExifCreationDate() {
-#     touch -ct $touchFormattedCreateDate "$filename"
-# }
 
 showDialog() {
     osascript <<-EndOfScript
@@ -47,7 +31,8 @@ EndOfScript
 
 processImages
 
-exit 0```
+exit 0
+```
 
 ## Add to Automator
 1. Open Automator
@@ -201,6 +186,12 @@ mdls -raw -name kMDItemContentCreationDate ~/article_images/cpu-collection/IMG_3
 
 date -f'%F %T %z' -j "$(mdls -raw -name kMDItemContentCreationDate ~/article_images/cpu-collection/IMG_3269.jpg)"
 Wed Nov 18 09:52:50 CST 2020
+
+date -f'%F %T %z' -j "2020-11-18 15:52:50 +0000"
+Wed Nov 18 09:52:50 CST 2020
+
+date -f'%F %T %z' -j "+%Y%m%d%H%M.%S" "2020-11-18 15:52:50 +0000"
+202011180952.50
 ```
 
 ## Resources
